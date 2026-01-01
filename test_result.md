@@ -158,15 +158,18 @@ backend:
   
   - task: "AI Workout Recommendations"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Created AI recommendations endpoint (POST /api/ai/recommendations) using emergentintegrations with GPT-5.2. Uses user profile and workout history for personalized plans. Not yet tested."
+      - working: true
+        agent: "testing"
+        comment: "AI recommendations API fully tested and working correctly. Successfully generates personalized workout plans using GPT-5.2 via emergentintegrations. Tested with different fitness goals (weight_loss, muscle_gain) and activity levels. API returns comprehensive workout recommendations with proper error handling. EMERGENT_LLM_KEY configured correctly."
   
   - task: "Exercise Library API"
     implemented: true
