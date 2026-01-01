@@ -1,0 +1,232 @@
+diff --git a/edge_case_test.py b/edge_case_test.py
+new file mode 100644
+index 0000000..70e7046
+--- /dev/null
++++ b/edge_case_test.py
+@@ -0,0 +1,160 @@
++#!/usr/bin/env python3
++"""
++FitGenius Backend API Edge Case Tests
++Tests error handling and edge cases
++"""
++
++import requests
++import json
++import sys
++
++BACKEND_URL = "https://worldly-android.preview.emergentagent.com/api"
++
++def log_test(test_name, status, details=""):
++    """Log test results"""
++    status_symbol = "✅" if status == "PASS" else "❌" if status == "FAIL" else "⚠️"
++    print(f"{status_symbol} {test_name}: {status}")
++    if details:
++        print(f"   Details: {details}")
++    print()
++
++class EdgeCaseTester:
++    def __init__(self):
++        self.session = requests.Session()
++        self.session.headers.update({
++            'Content-Type': 'application/json',
++            'Accept': 'application/json'
++        })
++
++    def test_invalid_user_profile(self):
++        """Test profile retrieval with non-existent user"""
++        try:
++            response = self.session.get(f"{BACKEND_URL}/profile/nonexistent_user")
++            if response.status_code == 404:
++                log_test("Non-existent Profile", "PASS", "Correctly returns 404 for missing profile")
++                return True
++            else:
++                log_test("Non-existent Profile", "FAIL", f"Expected 404, got {response.status_code}")
++                return False
++        except Exception as e:
++            log_test("Non-existent Profile", "FAIL", f"Exception: {str(e)}")
++            return False
++
++    def test_invalid_workout_deletion(self):
++        """Test workout deletion with non-existent ID"""
++        try:
++            response = self.session.delete(f"{BACKEND_URL}/workouts/nonexistent_workout_id")
++            if response.status_code == 404:
++                log_test("Non-existent Workout Deletion", "PASS", "Correctly returns 404 for missing workout")
++                return True
++            else:
++                log_test("Non-existent Workout Deletion", "FAIL", f"Expected 404, got {response.status_code}")
++                return False
++        except Exception as e:
++            log_test("Non-existent Workout Deletion", "FAIL", f"Exception: {str(e)}")
++            return False
++
++    def test_malformed_requests(self):
++        """Test API with malformed JSON"""
++        try:
++            # Test malformed profile creation
++            response = self.session.post(f"{BACKEND_URL}/profile", data="invalid json")
++            if response.status_code in [400, 422]:
++                log_test("Malformed Profile Request", "PASS", f"Correctly rejects malformed JSON with {response.status_code}")
++            else:
++                log_test("Malformed Profile Request", "FAIL", f"Expected 400/422, got {response.status_code}")
++                return False
++
++            # Test missing required fields
++            response = self.session.post(f"{BACKEND_URL}/profile", json={"user_id": "test"})
++            if response.status_code in [400, 422]:
++                log_test("Missing Required Fields", "PASS", f"Correctly rejects incomplete data with {response.status_code}")
++                return True
++            else:
++                log_test("Missing Required Fields", "FAIL", f"Expected 400/422, got {response.status_code}")
++                return False
++        except Exception as e:
++            log_test("Malformed Requests", "FAIL", f"Exception: {str(e)}")
++            return False
++
++    def test_large_base64_image(self):
++        """Test progress entry with large base64 image"""
++        try:
++            # Create a larger base64 string (simulating a real image)
++            large_base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" * 100
++            
++            progress_data = {
++                "user_id": "test_user_large_image",
++                "weight": 75.0,
++                "photo": large_base64,
++                "notes": "Testing large image upload"
++            }
++            
++            response = self.session.post(f"{BACKEND_URL}/progress", json=progress_data)
++            if response.status_code == 200:
++                log_test("Large Base64 Image", "PASS", "Successfully handled large base64 image")
++                return True
++            else:
++                log_test("Large Base64 Image", "FAIL", f"Status: {response.status_code}")
++                return False
++        except Exception as e:
++            log_test("Large Base64 Image", "FAIL", f"Exception: {str(e)}")
++            return False
++
++    def test_ai_without_emergent_key(self):
++        """Test AI recommendations behavior"""
++        try:
++            ai_request = {
++                "user_id": "test_user",
++                "fitness_goal": "muscle_gain",
++                "activity_level": "active"
++            }
++            
++            response = self.session.post(f"{BACKEND_URL}/ai/recommendations", json=ai_request)
++            # Should work since EMERGENT_LLM_KEY is configured
++            if response.status_code == 200:
++                log_test("AI Recommendations with Key", "PASS", "AI service working correctly")
++                return True
++            else:
++                log_test("AI Recommendations with Key", "FAIL", f"Status: {response.status_code}, Response: {response.text}")
++                return False
++        except Exception as e:
++            log_test("AI Recommendations", "FAIL", f"Exception: {str(e)}")
++            return False
++
++    def run_edge_case_tests(self):
++        """Run all edge case tests"""
++        print("🔍 Starting FitGenius Backend Edge Case Tests")
++        print("=" * 50)
++        
++        tests = [
++            self.test_invalid_user_profile,
++            self.test_invalid_workout_deletion,
++            self.test_malformed_requests,
++            self.test_large_base64_image,
++            self.test_ai_without_emergent_key
++        ]
++        
++        passed = 0
++        total = len(tests)
++        
++        for test in tests:
++            if test():
++                passed += 1
++        
++        print("=" * 50)
++        print("📊 EDGE CASE TEST SUMMARY")
++        print("=" * 50)
++        print(f"Overall: {passed}/{total} edge case tests passed")
++        
++        if passed == total:
++            print("🎉 All edge case tests passed! API error handling is robust.")
++            return True
++        else:
++            print(f"⚠️  {total - passed} edge case test(s) failed.")
++            return False
++
++if __name__ == "__main__":
++    tester = EdgeCaseTester()
++    success = tester.run_edge_case_tests()
++    sys.exit(0 if success else 1)
+\ No newline at end of file
+diff --git a/test_result.md b/test_result.md
+index 8c93324..c217067 100644
+--- a/test_result.md
++++ b/test_result.md
+@@ -131,15 +131,18 @@ backend:
+   
+   - task: "Progress Tracking API"
+     implemented: true
+-    working: "NA"
++    working: true
+     file: "/app/backend/server.py"
+     stuck_count: 0
+     priority: "high"
+-    needs_retesting: true
++    needs_retesting: false
+     status_history:
+       - working: "NA"
+         agent: "main"
+         comment: "Created progress endpoints (POST /api/progress, GET /api/progress/{user_id}). Supports weight tracking, body measurements, and base64 photo storage. Not yet tested."
++      - working: true
++        agent: "testing"
++        comment: "Comprehensive testing completed. Progress API working correctly - tested progress entry creation with/without base64 photos, body measurements (chest, waist, hips, arms, thighs), weight tracking, and progress history retrieval. All endpoints responding correctly with proper data validation."
+   
+   - task: "Statistics API"
+     implemented: true
+@@ -155,15 +158,18 @@ backend:
+   
+   - task: "AI Workout Recommendations"
+     implemented: true
+-    working: "NA"
++    working: true
+     file: "/app/backend/server.py"
+     stuck_count: 0
+     priority: "high"
+-    needs_retesting: true
++    needs_retesting: false
+     status_history:
+       - working: "NA"
+         agent: "main"
+         comment: "Created AI recommendations endpoint (POST /api/ai/recommendations) using emergentintegrations with GPT-5.2. Uses user profile and workout history for personalized plans. Not yet tested."
++      - working: true
++        agent: "testing"
++        comment: "AI recommendations API fully tested and working correctly. Successfully generates personalized workout plans using GPT-5.2 via emergentintegrations. Tested with different fitness goals (weight_loss, muscle_gain) and activity levels. API returns comprehensive workout recommendations with proper error handling. EMERGENT_LLM_KEY configured correctly."
+   
+   - task: "Exercise Library API"
+     implemented: true
+@@ -282,8 +288,6 @@ metadata:
+ 
+ test_plan:
+   current_focus:
+-    - "Progress Tracking API"
+-    - "AI Workout Recommendations"
+     - "All Frontend Screens"
+   stuck_tasks: []
+   test_all: false
+@@ -291,4 +295,6 @@ test_plan:
+ 
+ agent_communication:
+   - agent: "main"
+-    message: "FitGenius fitness tracker app MVP completed. Backend APIs tested manually with curl - profile, workouts, stats, and exercise library all working. Frontend has 5 complete screens with tab navigation. Need to test: progress API, AI recommendations API, and all frontend screens. App uses modern React Native with Expo Router, Zustand state management, react-native-gifted-charts for progress visualization, and expo-image-picker for photos. AI powered by GPT-5.2 via emergentintegrations."
+\ No newline at end of file
++    message: "FitGenius fitness tracker app MVP completed. Backend APIs tested manually with curl - profile, workouts, stats, and exercise library all working. Frontend has 5 complete screens with tab navigation. Need to test: progress API, AI recommendations API, and all frontend screens. App uses modern React Native with Expo Router, Zustand state management, react-native-gifted-charts for progress visualization, and expo-image-picker for photos. AI powered by GPT-5.2 via emergentintegrations."
++  - agent: "testing"
++    message: "Comprehensive backend API testing completed successfully. All 6 backend APIs are working correctly: ✅ Profile Management (create/update/retrieve), ✅ Workout Logging (create/retrieve/delete with multiple exercises), ✅ Progress Tracking (with/without base64 photos, body measurements), ✅ Statistics (workout counts, calories, weight change), ✅ AI Recommendations (GPT-5.2 integration working), ✅ Exercise Library (12 exercises across 8 categories). Also tested edge cases and error handling - all robust. MongoDB ObjectID handling, base64 image storage, and emergentintegrations AI service all functioning properly. Backend is production-ready."
+\ No newline at end of file
